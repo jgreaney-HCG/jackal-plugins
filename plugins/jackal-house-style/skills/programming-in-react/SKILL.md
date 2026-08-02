@@ -126,6 +126,25 @@ Profile before optimizing. Use `useMemo`, `useCallback`, `React.memo` only when 
 | Derived value | Calculate directly, NOT useEffect |
 | List render | `{items.map(item => <Item key={item.id} />)}` |
 
+## Visual and Accessibility Standards
+
+This skill covers React mechanics. It does not cover what the UI should look like — and picking the
+wrong component **mode** is the most expensive class of UI defect, because it passes every
+structural test and only shows up as cross-screen inconsistency.
+
+- **Building UI for a branded product?** Invoke `huron-branding` for tokens, type scale, and
+  component patterns. Do not invent hex values or spacing.
+- **Shipping any interactive surface?** Invoke `wcag-accessibility` before you do. AA contrast and
+  keyboard operability are floors, not enhancements.
+- **Working from a mockup?** Read the project's `VOCABULARY.md` (the `design` skill emits one to
+  `docs/design-plans/assets/<slug>/`) and any project frontend-style standard **first**. The
+  vocabulary names the canonical component and mode for each visual concept — one canonical answer
+  per concept. Use it rather than choosing whichever mode looks right in the slice you can see;
+  cross-screen divergence is invisible from inside a single component.
+- **Implementing a phase file?** Its `## Visual reference` block names the artifact, the crop, and
+  the `Concepts used`. Compare rendered output against the crop, and confirm each concept uses the
+  vocabulary's mode. A concept built with the wrong mode is a defect even when it looks plausible.
+
 ## Red Flags - STOP and Refactor
 
 - `React.FC` in new code

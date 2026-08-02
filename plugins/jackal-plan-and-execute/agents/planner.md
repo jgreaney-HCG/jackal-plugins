@@ -63,9 +63,22 @@ For each design phase, write `phase_NN.md` to PLAN_DIR.
 **Depends on:** [optional — list of prior phase ids, e.g. `phase_01, phase_02`, that must
 complete before this phase may start. OMIT this line entirely for the sequential default
 (see schema note below).]
-**Reference:** [optional — for a UI/view phase, the reference image to match, e.g.
-`docs/design-plans/assets/<slug>/snapshot-view.png`. OMIT for non-UI phases. See the FE section
-below.]
+
+---
+
+## Visual reference
+
+[**REQUIRED for any phase touching UI** (`.tsx`, `.jsx`, `.vue`, `.css`, `.scss`).
+OMIT this whole section for non-UI phases. See section 4a for the field constraints —
+the paths must be repo-relative and must resolve, and `Concepts used` must name rows
+from the vocabulary's concept table. Enforced by
+`scripts/check_phase_visual_reference.py`, which the executor runs before dispatch.]
+
+- **Artifact:** docs/design-plans/assets/<slug>/index.html
+- **Region:** <region id from the vocabulary's regions table>
+- **Crop:** docs/design-plans/assets/<slug>/ref-<region>.png
+- **Vocabulary:** docs/design-plans/assets/<slug>/VOCABULARY.md
+- **Concepts used:** <semicolon-separated concept names from the vocabulary table>
 
 ---
 
@@ -94,6 +107,21 @@ Specify test file location and type (unit/integration/e2e).]
 
 ---
 
+## Acceptance criteria
+
+[Tag every AC `[functional]` or `[visual]`. **Any UI phase needs at least one `[visual]` AC.**
+Write it as a comparison against the reference with the component **mode named in the AC text**,
+sourced from the vocabulary — so a reviewer can check it without opening the mockup or
+exercising taste.]
+
+- **ACN.1 [functional]** benchmark_pct slider (3.0–6.5, step 0.1) persists and the
+  X.X% → ~N IT FTE readout updates.
+- **ACN.2 [visual]** The band matches `ref-roles-benchmark.png` on: heading mode
+  (`SectionHeader` **title**, per VOCABULARY concept "in-tab section heading"), card frame,
+  and axis-marker placement. Verified by screenshot comparison, not by presence of a testid.
+
+---
+
 ## Verification
 
 Run: `[test command]`
@@ -103,6 +131,13 @@ Expected: All tests pass, build succeeds.
 
 `feat: [description]`
 ```
+
+**Why `[visual]` ACs are their own category.** A real AC once read: *"Benchmark band renders as a
+`Card` with a section eyebrow; the shaded typical zone, slider, presets, and readout all still
+render and function."* Every clause is structural or behavioral, so an implementation satisfies it
+completely **while using the wrong heading mode** — and the UI verifier, which checks AC text
+against the live app, passed it. Structural conformance stood in for visual fidelity. A `[visual]`
+AC names the mode explicitly, which is what makes the difference checkable.
 
 **`depends_on:` schema (phase-independence).** The optional `**Depends on:**` header lets a plan
 mark phases that are safe to run out of strict order:
@@ -145,12 +180,42 @@ line range alongside the excerpt so it stays traceable, but the excerpt itself m
 When the plan implements UI against a static design prototype/packet (an HTML mockup, Figma export,
 or design-packet file):
 
-- **Link a reference image in every view/component phase.** The design step commits rendered
-  reference screenshots to `docs/design-plans/assets/` (see the `design` skill). In each FE phase
-  file, add a `**Reference:**` line pointing at the specific PNG for that view state, so the
-  implementor's per-slice visual gate has something concrete to compare against. If a reference
-  image for a view state does not exist yet, flag it in Notes rather than leaving the phase with no
-  visual target.
+- **Every UI phase carries a `## Visual reference` block. This is required, not optional.** The
+  design step commits rendered reference screenshots and a `VOCABULARY.md` to
+  `docs/design-plans/assets/<slug>/` (see the `design` skill). Each UI phase file gets:
+
+  ```markdown
+  ## Visual reference
+
+  - **Artifact:** docs/design-plans/assets/workbench-ideal/index.html
+  - **Region:** roles-benchmark-band
+  - **Crop:** docs/design-plans/assets/workbench-ideal/ref-roles-benchmark.png
+  - **Vocabulary:** docs/design-plans/assets/workbench-ideal/VOCABULARY.md
+  - **Concepts used:** in-tab section heading; card frame; axis markers
+  ```
+
+  Three hard constraints, each earned from a real fidelity failure:
+
+  1. **Repo-relative and resolvable.** The one fidelity spec that did cite a reference pointed at
+     `/Users/<someone>/Downloads/IT Operating Model Workbench (standalone).html` — an absolute path
+     on one machine that no agent or teammate can resolve. Absolute paths and `~` are invalid, and
+     the path must actually exist on disk.
+  2. **`Concepts used` must name rows from the vocabulary concept table.** This is what stops a
+     phase file inventing `eyebrow` for an in-tab heading: the concept row already says `title`, so
+     the plan is checkable against it mechanically, before an implementor ever runs.
+  3. **A phase file may not paraphrase appearance in place of the block.** Prose like "the mockup's
+     `.seclbl` divider" is fine as *commentary*, never as the reference. Paraphrase is how a mockup
+     becomes a game of telephone — the block is the single link back to the artifact.
+
+  Verify your own output before reporting:
+
+  ```bash
+  python3 scripts/check_phase_visual_reference.py <PLAN_DIR>
+  ```
+
+  If a reference artifact or vocabulary for a view state does not exist yet, **flag it in Notes and
+  report the plan as incomplete** — do not write a UI phase with no resolvable reference. A UI phase
+  without one is a planning defect that costs an implementor a whole session to discover.
 - **Schedule the canonical fixture/demo dataset *first*.** Identify the canonical
   fixture/seed/demo dataset the views are meant to render, and make seeding it an **early phase
   that other view phases depend on** — never develop views against empty data. Views built against

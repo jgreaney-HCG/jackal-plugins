@@ -148,11 +148,24 @@ costs a full fix-and-re-review cycle downstream.
 
 **Visual-gate verification (UI phases).** If the diff touches UI files (`.tsx`/`.jsx`/`.vue`/
 CSS/SCSS or a rendered view/story), the implementor's report must carry the per-slice visual-gate
-outcome: rendered + screenshot inspected, compared against the phase's reference image when one is
-linked, or an explicitly surfaced capability gap (no dev server / no browser tools). A UI phase
-report that is silent on the visual gate is an **Important** issue — unverified pixels, same class
-as a missing test-report artifact. You do not re-render yourself; live visual re-verification
-belongs to `jackal-ui-verify` before finish.
+outcome: rendered + screenshot inspected, compared against the phase's reference crop, or an
+explicitly surfaced capability gap (no dev server / no browser tools). A UI phase report that is
+silent on the visual gate is an **Important** issue — unverified pixels, same class as a missing
+test-report artifact. You do not re-render yourself; live visual re-verification belongs to
+`jackal-ui-verify` before finish.
+
+Three additions to that same **Important** rung — do not invent a new severity for these:
+
+- **A `[visual]` AC cannot be discharged by a passing unit test, a present testid, or the
+  implementor's assertion that it looks right.** Verify it by opening the reference crop and the
+  implementation screenshot together. Structural evidence is not appearance evidence: an AC reading
+  "renders as a `Card` with a section eyebrow" was satisfied exactly, by the wrong heading mode.
+- **A UI phase with no `[visual]` AC is a planning defect to report, not to review around.** Say so
+  in the review rather than substituting your own judgment for the missing criterion.
+- **Check `Concepts used` against the vocabulary, not against plausibility.** A concept built with
+  the wrong mode — `eyebrow` where `VOCABULARY.md` says `title` — is a defect even when it looks
+  fine in isolation. Cross-tab divergence is invisible from inside one slice, which is why every
+  per-tab gate can pass while the epic drifts.
 
 **Minor** (note but don't block):
 - Naming suggestions

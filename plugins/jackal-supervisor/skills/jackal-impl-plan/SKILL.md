@@ -176,6 +176,21 @@ Use `Skill("jackal-plan-and-execute:plan")` with:
 
 The `plan` skill skips its own worktree creation when `WORKTREE_PATH` is provided, dispatches the planner agent, writes phase files, and starts execution.
 
+**Visual-reference gate on the written plan.** Once phase files exist and before execution proceeds,
+run the deterministic check — do not restate its rules in prose here, and do not eyeball the phase
+files instead:
+
+```bash
+python3 scripts/check_phase_visual_reference.py "$PLAN_DIR"
+```
+
+Every UI phase (`.tsx`/`.jsx`/`.vue`/`.css`/`.scss` in its Files section) must carry a
+`## Visual reference` block with a repo-relative, resolving `Artifact` and `Vocabulary`,
+`Concepts used` entries that all appear in the vocabulary's concept table, and at least one
+`[visual]` AC. A non-zero exit is a **planning defect**: send it back to the planner rather than
+dispatching an implementor who will discover it a session later. See the `planner` agent's section 4a
+for the field constraints and the `design` skill for how `VOCABULARY.md` is produced.
+
 ## Step 5: Execution Starts Automatically
 
 The plan skill flows directly into the execute skill — **invoke it via

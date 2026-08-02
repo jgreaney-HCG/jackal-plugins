@@ -223,6 +223,22 @@ mechanical enough to want Haiku, prefer scheduling it as a leaf.
       is a **planner defect** — halt and report it. Do not silently ignore a malformed
       `**Depends on:**` and do not fall back to sequential execution.
 
+   b2. **Visual-reference pre-dispatch check.** In the same pass, run the deterministic gate over
+      the plan directory:
+
+      ```bash
+      python3 scripts/check_phase_visual_reference.py "$PLAN_DIR"
+      ```
+
+      **Call the script. Do not restate its rules here and check them by reading the phase files** —
+      prose-only reproduces the exact failure mode this gate exists to fix. If the script is not
+      present in the project, say so in your report rather than substituting a prose check.
+
+      A non-zero exit is a **planning defect**: halt and report it, naming the offending phase files.
+      Catching it here costs nothing; letting an implementor discover it costs a whole session and
+      it is the wrong place for the error to surface — the planner writes phase files, so the planner
+      fixes them.
+
    c. **Run the scheduler:**
 
       ```
@@ -505,6 +521,14 @@ review PASS **and** contract-check CLEAN (or FLAGGED with every flag explained
 in your report).
 
 After the final review passes, check for UI changes — `finish` will invoke `jackal-ui-verify` automatically if UI files were touched. It covers the full diff from plan start to completion.
+
+**Epic-level visual cross-cut pass (multi-surface epics).** After the **last** UI phase of an epic
+that touches more than one tab/view, run one pass that renders *every* affected surface together and
+checks each shared `VOCABULARY.md` concept for consistency across them. Per-slice gates cannot see
+cross-slice divergence by construction: one epic needed eight successive fidelity commits and still
+missed section headers twice, because each individual slice looked right on its own. One deliberate
+cross-cut pass replaces that loop. Report any concept rendered two different ways as a defect naming
+both surfaces and the canonical answer from the vocabulary.
 
 When review finds Critical or Important issues:
 1. Dispatch `implementor` with the issues list and instruction to fix
