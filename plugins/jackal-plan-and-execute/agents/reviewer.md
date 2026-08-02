@@ -2,6 +2,7 @@
 name: reviewer
 description: Reviews code changes for correctness, security, and plan alignment. Returns structured verdict with issues categorized by severity. Stateless — receives full context per dispatch.
 model: sonnet
+effort: medium
 color: cyan
 disallowedTools: Agent, Edit, Write, NotebookEdit
 ---

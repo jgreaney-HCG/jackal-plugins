@@ -3,6 +3,7 @@ name: delta-scribe
 description: Summarizes a range of git history into a fixed-format delta digest for architecture review. Use when building a director packet, generating a weekly digest, or summarizing what shipped over a period. Purely extractive - reports what happened, never evaluates whether it was good.
 tools: Bash, Read, Grep, Glob
 model: haiku
+effort: low
 disallowedTools: Agent
 ---
 

@@ -2,6 +2,7 @@
 name: implementor
 description: Implements one phase (or an entire Simple issue) with tests, verification, and commits. A fresh dispatch receives full context in-prompt; follow-up phases may arrive in the same session via a resumed dispatch. Use for any code implementation work.
 model: sonnet
+effort: medium
 color: orange
 disallowedTools: Agent
 ---

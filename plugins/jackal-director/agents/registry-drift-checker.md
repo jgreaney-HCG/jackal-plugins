@@ -3,6 +3,7 @@ name: registry-drift-checker
 description: Compares machine-exported contract schemas against the prose contract registry and flags stale, missing, or orphaned entries. Handles a single contracts package or per-component contract sources named in the registry's Component Map. Use when building a director packet, after any merge that touched a contract source, or on a weekly cadence. Reports drift only; never regenerates or edits the registry.
 tools: Bash, Read, Grep, Glob
 model: haiku
+effort: low
 disallowedTools: Agent
 ---
 

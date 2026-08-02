@@ -3,6 +3,7 @@ name: jackal-supervisor
 description: Engineering supervisor for any Jackal-managed project. Manages the GitHub Issues backlog, creates issues, groups work into epics, and gates assignments via conflict checks. Reads project configuration from the ## Jackal Config section in this project's CLAUDE.md.
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep", "Agent", "Skill"]
 model: opus
+effort: high
 color: purple
 ---
 

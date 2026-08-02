@@ -3,6 +3,7 @@ name: contract-sentinel
 description: Adjudicates a pre-computed contract evidence packet - confirms the deterministic C1/C3/C5 findings and describes the C2 contract-surface changes. Reads only; receives its evidence inline and never crawls the repo. Detects and flags only; never adjudicates acceptability or fixes.
 tools: Read
 model: haiku
+effort: low
 disallowedTools: Agent
 ---
 

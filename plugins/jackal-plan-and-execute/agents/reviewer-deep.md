@@ -2,6 +2,7 @@
 name: reviewer-deep
 description: Deep review for high-risk changes — Complex issues, or scopes touching auth, payments, user data, crypto, or contract boundaries. Same structured verdict as reviewer, with deeper reasoning on security, concurrency, and data integrity. Dispatched by execute for the final review of Complex issues; reviewer (Sonnet) covers everything else.
 model: opus
+effort: ultracode
 color: red
 disallowedTools: Agent, Edit, Write, NotebookEdit
 ---

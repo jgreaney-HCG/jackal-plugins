@@ -2,6 +2,7 @@
 name: planner
 description: Generates implementation plan phases from a design document. Investigates codebase state, researches external deps, and writes phase files to disk. Stateless — receives design path and outputs plan directory.
 model: opus
+effort: high
 color: purple
 disallowedTools: Agent
 ---

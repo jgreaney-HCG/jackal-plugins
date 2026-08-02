@@ -51,6 +51,45 @@ def check_file(path: Path, required: list[str]) -> list[str]:
     if name and not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", str(name)):
         errors.append(f"{rel}: name '{name}' is not kebab-case")
 
+    errors.extend(check_effort(rel, data))
+
+    return errors
+
+
+VALID_EFFORTS = ("low", "medium", "high", "ultracode")
+
+
+def check_effort(rel: Path, data: dict) -> list[str]:
+    """Reasoning effort must be declared where it costs money to omit.
+
+    Agent `effort:` frontmatter overrides the user's baseline. With no `effort:`
+    at all, every Opus agent silently reasons at whatever the user's `/effort`
+    happens to be -- so the deepest-reasoning agents were running at medium and
+    nothing said so. Requiring the declaration closes that omission class
+    mechanically rather than by memory, the same way the `model:` discipline did
+    after the earlier cost incident.
+    """
+    errors: list[str] = []
+    model = data.get("model")
+    effort = data.get("effort")
+
+    if effort is not None and effort not in VALID_EFFORTS:
+        errors.append(
+            f"{rel}: effort '{effort}' is not one of {', '.join(VALID_EFFORTS)}"
+        )
+
+    if model == "opus" and effort is None:
+        errors.append(
+            f"{rel}: model 'opus' requires an explicit 'effort:' "
+            "(without it the agent inherits the user's baseline silently)"
+        )
+
+    # `ultracode` maps to xhigh and is not offered on models that cannot run it.
+    if effort == "ultracode" and model != "opus":
+        errors.append(
+            f"{rel}: effort 'ultracode' requires model 'opus' (got {model!r})"
+        )
+
     return errors
 
 
