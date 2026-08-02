@@ -284,44 +284,40 @@ name glob: `<type>/<slug>` is legal without an issue number, and `feat/`, `fix/`
 all in the convention, so any glob narrower than "every ref" silently under-reports and the gate
 never fires.
 
+Run the shipped script. **Do not hand-roll the enumeration** — there is exactly one copy of this
+logic, and inlining a variant is how four call sites drifted onto a dead glob:
+
 ```bash
-cd $REPO_ROOT
-BASE="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
-BASE="${BASE:-main}"
-git fetch --quiet origin 2>/dev/null || true
-CUTOFF="$(date -v-30d +%s 2>/dev/null || date -d '30 days ago' +%s)"
-WT="$(git worktree list --porcelain | sed -n 's#^branch refs/heads/##p')"
-
-# Local + remote refs, deduped. Remote-only branches count: a collision can come
-# from a branch another machine or worktree owns and you never checked out.
-for name in $(git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin \
-              | sed 's#^origin/##' | grep -vxE "HEAD|origin|$BASE" | sort -u); do
-  ref="$name"
-  git rev-parse --verify --quiet "refs/heads/$name" >/dev/null || ref="origin/$name"
-  live=no; printf '%s\n' "$WT" | grep -qxF "$name" && live=yes   # checked out somewhere = always live
-  if [ "$live" = no ]; then
-    # Already merged into the base → finished work, not a collision source.
-    git merge-base --is-ancestor "$ref" "origin/$BASE" 2>/dev/null && continue
-    # Untouched for 30d → abandoned; report separately rather than blocking on it.
-    [ "$(git log -1 --format=%ct "$ref")" -lt "$CUTOFF" ] \
-      && { echo "--- stale (>30d, not blocking): $name"; continue; }
-  fi
-  echo "=== $name ==="
-  git diff --name-only "$(git merge-base "origin/$BASE" "$ref")" "$ref"
+# Canonical collision-gate invocation. Use verbatim at every call site.
+# First existing candidate wins: installed plugin root, then a dev checkout.
+GATE=""
+for c in "${CLAUDE_PLUGIN_ROOT:-/nonexistent}/scripts/collision-gate.sh" \
+         "$REPO_ROOT/plugins/jackal-supervisor/scripts/collision-gate.sh" \
+         "$REPO_ROOT/plugins/jackal-plan-and-execute/scripts/collision-gate.sh"; do
+  [ -f "$c" ] && { GATE="$c"; break; }
 done
-
-# Uncommitted work in every worktree — an in-flight edit collides before it commits.
-git worktree list --porcelain | sed -n 's#^worktree ##p' | while read -r wt; do
-  echo "=== uncommitted @ $wt [$(git -C "$wt" branch --show-current)] ==="
-  git -C "$wt" status --porcelain=v1 --untracked-files=all | cut -c4-
-done
+[ -n "$GATE" ] || { echo "GATE-DID-NOT-RUN: collision-gate.sh not found"; exit 3; }
+bash "$GATE" --repo-root "$REPO_ROOT"
 ```
 
-Two things matter about the diff command. `merge-base ... "$ref"` (two-dot against the fork point)
-lists only what the branch itself changed; `main...$branch` on a branch that has since been merged
-still lists its whole diff, which is how the old gate produced false blocks on finished work while
-missing live work. And a merged branch is *dead* — exclude it unless it is checked out in a
+`collision-gate.sh` locates the single-sourced `collision-scan.sh` and runs it. If it exits **3**,
+the gate **did not run** (`GATE-DID-NOT-RUN`). That is an unknown, not a clear — stop and report it
+rather than proceeding as though there were no collisions.
+
+Note the loop uses no wildcards. Under zsh a non-matching glob aborts the whole command, which would
+turn "plugin not installed here" into a silent gate failure; all globbing is kept inside
+`collision-gate.sh`, which runs under bash.
+
+Two things matter about the diff the script emits. `merge-base ... "$ref"` (two-dot against the fork
+point) lists only what the branch itself changed; `main...$branch` on a branch that has since been
+merged still lists its whole diff, which is how the old gate produced false blocks on finished work
+while missing live work. And a merged branch is *dead* — excluded unless it is checked out in a
 worktree, in which case it is a live branch that simply has nothing new yet.
+
+**`GATE-EMPTY: 0 branches enumerated`** in the output means the scan ran and found no branches to
+compare against. Report it as such. It is not the same as "no collisions" and must never be
+silently read that way — the whole defect class this gate guards against is an empty result
+passing for a clean one.
 
 Compare the resulting file sets against the candidate issue's `In scope:` paths.
 
@@ -433,9 +429,14 @@ transcript (AC5.1: every >=10-min dispatch is preceded by a credential check).
 ```bash
 gh issue list --repo "$GH_REPO" --state open --json number,title,labels,milestone
 
-for branch in $(git branch --list 'feature/*' '*/[0-9]*-*' | tr -d ' '); do
-  last=$(git log -1 --format="%cr" $branch 2>/dev/null)
-  count=$(git log --oneline main..$branch 2>/dev/null | wc -l | tr -d ' ')
+# Every local branch except the base — no name glob. `feat/`, `fix/`, and `chore/`
+# are all in the convention, so a glob silently omits most real work.
+BASE="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
+BASE="${BASE:-main}"
+for branch in $(git for-each-ref --format='%(refname:short)' refs/heads \
+                | grep -vxE "HEAD|$BASE"); do
+  last=$(git log -1 --format="%cr" "$branch" 2>/dev/null)
+  count=$(git log --oneline "$BASE..$branch" 2>/dev/null | wc -l | tr -d ' ')
   echo "$branch — $count commits — last: $last"
 done
 

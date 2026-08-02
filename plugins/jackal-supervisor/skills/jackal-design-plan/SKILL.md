@@ -42,13 +42,25 @@ Accept issue ID or issue doc path. Read the issue doc.
 
 Run conflict gate against active feature branches:
 
+Run the shipped gate — **do not hand-roll the enumeration.** Name globs like `feature/*` match no
+real branch name (`feat/`, `fix/`, and `chore/` are all in the convention), so a glob-filtered gate
+returns empty and reads as "no collisions" when it simply never ran.
+
 ```bash
-cd $REPO_ROOT
-for branch in $(git branch --list 'feature/*' '*/[0-9]*-*' | tr -d ' '); do
-  echo "=== $branch ==="
-  git diff --name-only main...$branch 2>/dev/null
+# Canonical collision-gate invocation. Use verbatim at every call site.
+GATE=""
+for c in "${CLAUDE_PLUGIN_ROOT:-/nonexistent}/scripts/collision-gate.sh" \
+         "$REPO_ROOT/plugins/jackal-supervisor/scripts/collision-gate.sh" \
+         "$REPO_ROOT/plugins/jackal-plan-and-execute/scripts/collision-gate.sh"; do
+  [ -f "$c" ] && { GATE="$c"; break; }
 done
+[ -n "$GATE" ] || { echo "GATE-DID-NOT-RUN: collision-gate.sh not found"; exit 3; }
+bash "$GATE" --repo-root "$REPO_ROOT"
 ```
+
+Exit **3** means `GATE-DID-NOT-RUN` — an unknown, not a clear. `GATE-EMPTY: 0 branches enumerated`
+in the output means the scan ran and found nothing to compare against; report it as such rather than
+as "no collisions."
 
 Compare candidate scope (from issue doc `In scope:`) against the active branch file sets.
 - File-level overlap → block, name the conflicting branch

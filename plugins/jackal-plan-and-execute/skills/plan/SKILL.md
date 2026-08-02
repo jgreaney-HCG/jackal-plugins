@@ -74,14 +74,24 @@ If given an issue doc for a Complex issue with no design plan:
 
 Before creating a worktree, verify no active branches conflict:
 
-```bash
-cd $REPO_ROOT
+Run the shipped gate — **do not hand-roll the enumeration.** Name globs like `feature/*` match no
+real branch name (`feat/`, `fix/`, and `chore/` are all in the convention), so a glob-filtered gate
+returns empty and reads as "no collisions" when it simply never ran.
 
-for branch in $(git branch --list 'feature/*' '*/[0-9]*-*' | tr -d ' '); do
-  echo "=== $branch ==="
-  git diff --name-only main...$branch 2>/dev/null
+```bash
+# Canonical collision-gate invocation. Use verbatim at every call site.
+GATE=""
+for c in "${CLAUDE_PLUGIN_ROOT:-/nonexistent}/scripts/collision-gate.sh" \
+         "$REPO_ROOT/plugins/jackal-plan-and-execute/scripts/collision-gate.sh" \
+         "$REPO_ROOT/plugins/jackal-supervisor/scripts/collision-gate.sh"; do
+  [ -f "$c" ] && { GATE="$c"; break; }
 done
+[ -n "$GATE" ] || { echo "GATE-DID-NOT-RUN: collision-gate.sh not found"; exit 3; }
+bash "$GATE" --repo-root "$REPO_ROOT"
 ```
+
+Exit **3** means `GATE-DID-NOT-RUN` — an unknown, not a clear. `GATE-EMPTY: 0 branches enumerated`
+means the scan ran and found nothing to compare against; report it as such, not as "no collisions."
 
 Extract scope from the design plan's Architecture/Phases sections (or issue doc's In scope).
 Compare against active branch file sets.

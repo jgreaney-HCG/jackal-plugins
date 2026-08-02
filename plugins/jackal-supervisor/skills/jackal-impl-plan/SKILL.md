@@ -80,13 +80,24 @@ STATE="$REPO_ROOT/.jackal/state/${ISSUE}.md"
 3. **Nothing resolved** (Standard issue that skipped /jackal-design-plan) → run conflict gate,
    create worktree, and record the assignment:
 
+   Run the shipped gate — **do not hand-roll the enumeration.** Name globs like `feature/*` match
+   no real branch name, so a glob-filtered gate returns empty and reads as "no collisions" when it
+   simply never ran.
+
    ```bash
-   cd "$REPO_ROOT"
-   for branch in $(git branch --list 'feature/*' '*/[0-9]*-*' | tr -d ' '); do
-     echo "=== $branch ==="
-     git diff --name-only main...$branch 2>/dev/null
+   # Canonical collision-gate invocation. Use verbatim at every call site.
+   GATE=""
+   for c in "${CLAUDE_PLUGIN_ROOT:-/nonexistent}/scripts/collision-gate.sh" \
+            "$REPO_ROOT/plugins/jackal-supervisor/scripts/collision-gate.sh" \
+            "$REPO_ROOT/plugins/jackal-plan-and-execute/scripts/collision-gate.sh"; do
+     [ -f "$c" ] && { GATE="$c"; break; }
    done
+   [ -n "$GATE" ] || { echo "GATE-DID-NOT-RUN: collision-gate.sh not found"; exit 3; }
+   bash "$GATE" --repo-root "$REPO_ROOT"
    ```
+
+   Exit **3** means `GATE-DID-NOT-RUN` — an unknown, not a clear. `GATE-EMPTY: 0 branches
+   enumerated` means the scan ran and found nothing; report it as such, not as "no collisions."
 
    Compare against scope from the design plan or issue doc. Block on file-level conflict, warn on directory-level.
 
