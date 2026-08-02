@@ -1,5 +1,28 @@
 # Changelog
 
+## [jackal-plan-and-execute] 3.13.0
+
+Two small correctness fixes surfaced while investigating subagent loss.
+
+**Fixed:**
+- `scripts/worktree-watcher.sh` could not distinguish an agent that died from one still working but not yet committing — it compared only HEAD SHAs, so both looked identical. `STALLED` now carries a fourth field, `active` or `idle`, derived from a working-tree fingerprint (porcelain status + newest mtime among changed files) latched across the window. Readers parsing only the first three fields are unaffected.
+- `execute/SKILL.md` STALLED path now branches on that signal: `active` means prefer `SendMessage` and never cold re-dispatch (two writers in one worktree was a real near-miss on #353), `idle` is consistent with a dead agent. Recovery dispatches are now required to commit forward only — never `rebase`/`reset`/force-push over a stalled agent's work — so if the original is alive after all, the worst case is a messy merge rather than lost commits.
+- `.gitignore` now covers `.jackal/phase-*-report.*`. `implementor.md:169-174` tells implementors to write a per-phase test artifact there and to "ensure it's ignored before writing" — a prose instruction, and prose gets skipped, so the artifact could land in a commit. Deliberately scoped to the artifact pattern rather than ignoring `.jackal/` wholesale, since `.jackal/harness-guidance.md` is committed config.
+
+## [jackal-hook-credential-preflight] 1.0.0
+
+New plugin. Warns before an agent dispatch when the harness's own AWS SSO token cannot survive it.
+
+Motivation: an investigation of ~20 dead subagents (2026-07-17 → 07-31) found the dominant failure mode was not what it looked like. The intuitive diagnosis — implementors not committing often enough — is wrong: **no code was lost in any traced incident**, because worktree files survive process death and recovery succeeded every time. The actual cause is that every agent on Bedrock authenticates through *one* cached SSO token, so its expiry kills the entire fleet simultaneously. In session `558791f0` the subagent died at `07:40:37` and its parent at `07:40:38` — the orchestrator cannot run its own stall-recovery logic because it is dead too. The existing pre-flight in `jackal-plan-and-execute/skills/execute/SKILL.md:776` explicitly scopes itself to "the downstream project the loop is operating on, not this repo," so it never checked the credential that does the killing.
+
+**New:**
+- `PreToolUse` on `Agent|Task`: warns when the harness's SSO token is expired, when it lacks a `refreshToken` and its remaining lifetime is shorter than the dispatch's declared `EXPECT: ... within <n>m` duration, or when the SSO client registration is within 3 days of expiring (registration expiry defeats refresh).
+- Reads `~/.aws/sso/cache` and `~/.aws/config` only — no STS calls, no network, and no token values read or logged. Locates the exact token via `sha1(<sso-session name>)`, walking `source_profile` hops (`DevOps_EDRC-Dev` → `AWS_DevOps_EDRC-Dev` → `HCG-SSO-DevOps`) because only the last hop names the session.
+- Treats a refreshable token with minutes left as healthy and a non-refreshable one as at risk. AWS's legacy inline-`sso_start_url` config format issues no refresh token — per AWS docs, "Automated token refresh isn't supported using the legacy non-refreshable configuration" — so the distinction decides whether short runway matters at all.
+- Advisory by default (`additionalContext`, not `deny`): only the operator can run an interactive `aws sso login`, so the message names the operator as the actor rather than telling an agent to retry. `JACKAL_PREFLIGHT_BLOCK=1` makes it fail closed; `JACKAL_PREFLIGHT_DISABLE=1` silences it; `JACKAL_SSO_SESSION` overrides session detection.
+- Inert unless `CLAUDE_CODE_USE_BEDROCK=1`, and silent on missing cache, unparseable timestamps, or any internal error — an advisory check that breaks a dispatch is worse than one that misses a warning.
+- `test-check-credential-preflight.py` — 23 tests over real temp `HOME` trees with real `~/.aws` files (no mocks, no pytest), wired into CI and `test_cmd`.
+
 ## [jackal-hook-branch-guard] 1.0.0
 
 New plugin. Makes "the PR is the only completion path" fail closed instead of relying on prose.

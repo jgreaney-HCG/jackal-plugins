@@ -25,7 +25,7 @@
         {
             "name": "jackal-plan-and-execute",
             "description": "Model-adaptive planning and execution harness. Sonnet implementors, conditional review, continuous backlog execution.",
-            "version": "3.12.0",
+            "version": "3.13.0",
             "source": "./plugins/jackal-plan-and-execute",
             "author": {
                 "name": "Jack Greaney",
@@ -69,6 +69,17 @@
             "description": "PreToolUse hooks that refuse file writes and git commit/push while HEAD is on a protected branch, so \"the PR is the only completion path\" fails closed instead of relying on prose. Worktrees on feature branches, gitignored paths, and scratch directories stay writable.",
             "version": "1.0.0",
             "source": "./plugins/jackal-hook-branch-guard/hooks",
+            "author": {
+                "name": "Jack Greaney",
+                "email": "jgreaney@hcg.com"
+            },
+            "license": "UNLICENSED"
+        },
+        {
+            "name": "jackal-hook-credential-preflight",
+            "description": "PreToolUse hook that warns before an agent dispatch when the harness's own AWS SSO token cannot survive it \u2014 expired, non-refreshable, or with a lapsing client registration. Reads ~/.aws only; no STS calls. Exists because every agent shares one token, so its expiry kills the whole fleet including the orchestrator.",
+            "version": "1.0.0",
+            "source": "./plugins/jackal-hook-credential-preflight/hooks",
             "author": {
                 "name": "Jack Greaney",
                 "email": "jgreaney@hcg.com"
