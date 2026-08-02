@@ -113,6 +113,36 @@ Follow the project's existing testing methodology:
 
 The test must be able to fail meaningfully — if the implementation were wrong, the test would catch it.
 
+**Prove that, don't assert it — and report the proof.** For every test guarding a
+guarantee the phase exists to establish, revert the implementation and watch the test
+fail. Then report, in this shape:
+
+```
+Mutation proof (AC6.1 atomicity):
+  Reverted: scenarios.py:781 — added `await session.commit()` after the clear
+  Failure:  AssertionError: assert [Scenario(id=..., name='Pre-promotion snapshot')] == []
+            Left contains one more item
+  Restored: confirmed via `git status --porcelain=v1` (clean)
+```
+
+Three rules make this real rather than ceremonial:
+
+1. **Name the exact line you reverted.** "I broke it and it failed" is not a proof —
+   a reviewer cannot tell whether your mutation corresponds to the defect the test
+   claims to catch.
+2. **Quote the actual failure output.** Not a summary of it. The failure must be the
+   one the assertion is about: a `NameError`, an import error, a mock-arity mismatch,
+   or an unrelated exception means your mutation broke something *near* the code
+   instead of violating the guarantee — start over. (This is the most common way a
+   mutation proof is wrong; removing a call often removes its import too.)
+3. **Confirm the tree is clean afterwards.** Read it back with `git status`; do not
+   trust that you undid the edit.
+
+If reverting the implementation leaves the test **passing**, the test does not pin
+anything. Say so plainly and fix the test — that is a finding, not a failure. Do not
+use `git stash` for any of this (it is per-worktree shared state and will pocket other
+agents' uncommitted work); copy the file to a temp path and copy it back.
+
 ### 4. Verify
 
 Run and report results:

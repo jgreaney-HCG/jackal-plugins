@@ -1,5 +1,40 @@
 # Changelog
 
+## [jackal-plan-and-execute] 3.13.0
+
+Make the mutation proof a reportable artifact instead of a claim.
+
+Motivation: a single 8-phase issue (roar#737) shipped **three** tests that passed against
+deliberately broken implementations, each having satisfied its author's own verification. The
+common failure was not laziness — it was mutating something *near* the code under test rather
+than the line the guarantee lives on. Removing a call often removes its import too, so the
+suite goes red with a `NameError` and the author reasonably concludes the test discriminates.
+The worst instance guarded "we did not just destroy a consulting client's org chart with no
+undo."
+
+**Changed:**
+- `implementor` — the existing "the test must be able to fail meaningfully" line now prescribes
+  how to prove it and requires a three-part report: the **exact line reverted**, the **quoted
+  failure output**, and a `git status` confirmation the tree is clean. A `NameError`, import
+  error, mock-arity mismatch, or unrelated exception explicitly does not count — that means the
+  mutation broke something adjacent, and the proof starts over. A test still passing after the
+  revert is a finding to report, not a failure to hide. Also forbids `git stash` for the
+  revert (per-worktree shared state; it pockets other agents' uncommitted work) and names the
+  file-copy alternative.
+
+## [jackal-house-style] 1.1.0
+
+**Changed:**
+- `writing-good-tests` — new "Fixture realism" section under Test Structure. A test asserting
+  *preserved / restored / unchanged / not deleted* must seed that thing non-empty and compare
+  against a captured identity, because an assertion whose expected value equals the fixture's
+  starting state passes whether the code worked or destroyed everything. Carries the real
+  example (`assert live_after.nodes == []` against a fixture that never populated live, so
+  rollback and catastrophe were indistinguishable), the corrected form, and the same trap in
+  other clothing — a counter asserted `0` that starts at `0`, an empty error list nothing
+  populates, a `null` field the fixture never sets, a "no-op wrote nothing" against an empty
+  table.
+
 ## [jackal-hook-branch-guard] 1.0.0
 
 New plugin. Makes "the PR is the only completion path" fail closed instead of relying on prose.

@@ -39,6 +39,47 @@ test('user can cancel reservation', async () => {
 
 **One action per test.** Multiple assertions are fine if they verify the same behavior.
 
+### Fixture realism: a test asserting "X survived" must start with X non-empty
+
+The most dangerous test is one whose expected value equals the fixture's *starting*
+state. It passes whether the code worked or destroyed everything, because both
+outcomes look identical.
+
+A real example. A promotion feature replaced a live org chart, and its atomicity test
+forced a mid-operation failure then asserted the live chart was untouched:
+
+```python
+live_after = await get_org(session, engagement_id)
+assert live_after.nodes == []          # ← vacuous
+```
+
+The fixture only ever populated the *branch*, so live started empty. `[] == []` was
+the expected value whether the rollback protected the chart or the chart was deleted.
+The test could not distinguish success from catastrophe.
+
+```python
+live_ids_before, live_titles_before = await seed_live_org_chart(...)   # non-empty!
+# ... force the failure ...
+assert {n.id for n in live_after.nodes} == set(live_ids_before)
+assert {n.title for n in live_after.nodes} == set(live_titles_before)
+assert live_edges_after == live_edges_before
+```
+
+**The rule:** whenever a test asserts something was *preserved, restored, unchanged,
+or not deleted* — the destructive-path family — seed that thing with distinctive,
+non-default content first, capture its identity, and compare against the capture.
+Assert the specific content, not merely that it is non-empty: a partial-restore bug
+should fail too.
+
+The same trap in other clothing: asserting a counter is `0` when it starts at `0`,
+that an error list is empty when nothing populates it, that a field is `null` when
+the fixture never sets it, or that a "no-op" wrote nothing when the table began
+empty. In each case, arrange the *opposite* of your expectation first, so the
+assertion has something to prove.
+
+Pairs with the mutation-proof discipline: revert the implementation and confirm the
+test fails. A vacuous assertion is exactly what that check catches.
+
 ## Condition-Based Waiting
 
 Flaky tests often guess at timing. This creates race conditions where tests pass locally but fail in CI.
