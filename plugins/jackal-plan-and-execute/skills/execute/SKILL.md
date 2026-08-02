@@ -223,6 +223,22 @@ mechanical enough to want Haiku, prefer scheduling it as a leaf.
       is a **planner defect** — halt and report it. Do not silently ignore a malformed
       `**Depends on:**` and do not fall back to sequential execution.
 
+   b2. **Visual-reference pre-dispatch check.** In the same pass, run the deterministic gate over
+      the plan directory:
+
+      ```bash
+      python3 scripts/check_phase_visual_reference.py "$PLAN_DIR"
+      ```
+
+      **Call the script. Do not restate its rules here and check them by reading the phase files** —
+      prose-only reproduces the exact failure mode this gate exists to fix. If the script is not
+      present in the project, say so in your report rather than substituting a prose check.
+
+      A non-zero exit is a **planning defect**: halt and report it, naming the offending phase files.
+      Catching it here costs nothing; letting an implementor discover it costs a whole session and
+      it is the wrong place for the error to surface — the planner writes phase files, so the planner
+      fixes them.
+
    c. **Run the scheduler:**
 
       ```
@@ -506,6 +522,14 @@ in your report).
 
 After the final review passes, check for UI changes — `finish` will invoke `jackal-ui-verify` automatically if UI files were touched. It covers the full diff from plan start to completion.
 
+**Epic-level visual cross-cut pass (multi-surface epics).** After the **last** UI phase of an epic
+that touches more than one tab/view, run one pass that renders *every* affected surface together and
+checks each shared `VOCABULARY.md` concept for consistency across them. Per-slice gates cannot see
+cross-slice divergence by construction: one epic needed eight successive fidelity commits and still
+missed section headers twice, because each individual slice looked right on its own. One deliberate
+cross-cut pass replaces that loop. Report any concept rendered two different ways as a defect naming
+both surfaces and the canonical answer from the vocabulary.
+
 When review finds Critical or Important issues:
 1. Dispatch `implementor` with the issues list and instruction to fix
 2. Re-run review
@@ -578,38 +602,28 @@ convention, so any glob narrower than "every ref" silently under-reports and the
 Run once, then evaluate every unblocked candidate against the result:
 
 ```bash
-BASE="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
-BASE="${BASE:-main}"
-git fetch --quiet origin 2>/dev/null || true
-CUTOFF="$(date -v-30d +%s 2>/dev/null || date -d '30 days ago' +%s)"
-WT="$(git worktree list --porcelain | sed -n 's#^branch refs/heads/##p')"
-
-# Local + remote refs, deduped. Remote-only branches count: a collision can come
-# from a branch another machine or worktree owns and you never checked out.
-for name in $(git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin \
-              | sed 's#^origin/##' | grep -vxE "HEAD|origin|$BASE" | sort -u); do
-  ref="$name"
-  git rev-parse --verify --quiet "refs/heads/$name" >/dev/null || ref="origin/$name"
-  live=no; printf '%s\n' "$WT" | grep -qxF "$name" && live=yes   # checked out somewhere = always live
-  if [ "$live" = no ]; then
-    # Already merged into the base → finished work, not a collision source.
-    git merge-base --is-ancestor "$ref" "origin/$BASE" 2>/dev/null && continue
-    # Untouched for 30d → abandoned; report separately rather than blocking on it.
-    [ "$(git log -1 --format=%ct "$ref")" -lt "$CUTOFF" ] \
-      && { echo "--- stale (>30d, not blocking): $name"; continue; }
-  fi
-  echo "=== $name ==="
-  git diff --name-only "$(git merge-base "origin/$BASE" "$ref")" "$ref"
+# Canonical collision-gate invocation. Use verbatim at every call site.
+GATE=""
+for c in "${CLAUDE_PLUGIN_ROOT:-/nonexistent}/scripts/collision-gate.sh" \
+         "$REPO_ROOT/plugins/jackal-plan-and-execute/scripts/collision-gate.sh" \
+         "$REPO_ROOT/plugins/jackal-supervisor/scripts/collision-gate.sh"; do
+  [ -f "$c" ] && { GATE="$c"; break; }
 done
-
-# Uncommitted work in every worktree — an in-flight edit collides before it commits.
-git worktree list --porcelain | sed -n 's#^worktree ##p' | while read -r wt; do
-  echo "=== uncommitted @ $wt [$(git -C "$wt" branch --show-current)] ==="
-  git -C "$wt" status --porcelain=v1 --untracked-files=all | cut -c4-
-done
+[ -n "$GATE" ] || { echo "GATE-DID-NOT-RUN: collision-gate.sh not found"; exit 3; }
+bash "$GATE" --repo-root "$REPO_ROOT"
 ```
 
-`merge-base ... "$ref"` (two-dot against the fork point) lists only what the branch itself changed;
+`collision-gate.sh` resolves and runs `collision-scan.sh` — the single source of truth for this
+logic, shipped at `plugins/jackal-plan-and-execute/scripts/collision-scan.sh`. **Do not inline a
+variant of the enumeration here or anywhere else.** Four call sites once did, drifted onto a
+`feature/*` glob that matches no real branch name, and returned empty for months.
+
+Exit **3** means `GATE-DID-NOT-RUN` — treat it as an unknown and stop, never as a clear.
+`GATE-EMPTY: 0 branches enumerated` in the output means the scan ran and found no branches to
+compare against; report that distinctly, the same way 3.12 separated `active` from `idle`.
+
+Inside the script, `merge-base ... "$ref"` (two-dot against the fork point) lists only what the
+branch itself changed;
 `main...$branch` on a branch that has since been merged still lists its whole diff, which is how the
 old gate produced false blocks on finished work while missing live work. A merged branch is *dead* —
 excluded unless it is checked out in a worktree, in which case it is live with nothing new yet.

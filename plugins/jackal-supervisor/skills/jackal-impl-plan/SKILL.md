@@ -80,13 +80,24 @@ STATE="$REPO_ROOT/.jackal/state/${ISSUE}.md"
 3. **Nothing resolved** (Standard issue that skipped /jackal-design-plan) → run conflict gate,
    create worktree, and record the assignment:
 
+   Run the shipped gate — **do not hand-roll the enumeration.** Name globs like `feature/*` match
+   no real branch name, so a glob-filtered gate returns empty and reads as "no collisions" when it
+   simply never ran.
+
    ```bash
-   cd "$REPO_ROOT"
-   for branch in $(git branch --list 'feature/*' '*/[0-9]*-*' | tr -d ' '); do
-     echo "=== $branch ==="
-     git diff --name-only main...$branch 2>/dev/null
+   # Canonical collision-gate invocation. Use verbatim at every call site.
+   GATE=""
+   for c in "${CLAUDE_PLUGIN_ROOT:-/nonexistent}/scripts/collision-gate.sh" \
+            "$REPO_ROOT/plugins/jackal-supervisor/scripts/collision-gate.sh" \
+            "$REPO_ROOT/plugins/jackal-plan-and-execute/scripts/collision-gate.sh"; do
+     [ -f "$c" ] && { GATE="$c"; break; }
    done
+   [ -n "$GATE" ] || { echo "GATE-DID-NOT-RUN: collision-gate.sh not found"; exit 3; }
+   bash "$GATE" --repo-root "$REPO_ROOT"
    ```
+
+   Exit **3** means `GATE-DID-NOT-RUN` — an unknown, not a clear. `GATE-EMPTY: 0 branches
+   enumerated` means the scan ran and found nothing; report it as such, not as "no collisions."
 
    Compare against scope from the design plan or issue doc. Block on file-level conflict, warn on directory-level.
 
@@ -164,6 +175,21 @@ Use `Skill("jackal-plan-and-execute:plan")` with:
 - `IMPL_PLANS` — relative path from repo root
 
 The `plan` skill skips its own worktree creation when `WORKTREE_PATH` is provided, dispatches the planner agent, writes phase files, and starts execution.
+
+**Visual-reference gate on the written plan.** Once phase files exist and before execution proceeds,
+run the deterministic check — do not restate its rules in prose here, and do not eyeball the phase
+files instead:
+
+```bash
+python3 scripts/check_phase_visual_reference.py "$PLAN_DIR"
+```
+
+Every UI phase (`.tsx`/`.jsx`/`.vue`/`.css`/`.scss` in its Files section) must carry a
+`## Visual reference` block with a repo-relative, resolving `Artifact` and `Vocabulary`,
+`Concepts used` entries that all appear in the vocabulary's concept table, and at least one
+`[visual]` AC. A non-zero exit is a **planning defect**: send it back to the planner rather than
+dispatching an implementor who will discover it a session later. See the `planner` agent's section 4a
+for the field constraints and the `design` skill for how `VOCABULARY.md` is produced.
 
 ## Step 5: Execution Starts Automatically
 

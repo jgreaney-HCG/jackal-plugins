@@ -3,6 +3,7 @@ name: director
 description: Fresh-context architecture reviewer with no repo access. Reads only docs/canon/ and a director packet, then emits a numbered review memo (directives, glossary rulings, standing constraints) in the format ingest-directive consumes. Use as the automated Director path when no Fable or other strong-model chat session is available.
 tools: Read
 model: opus
+effort: ultracode
 disallowedTools: Agent
 ---
 

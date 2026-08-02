@@ -3,6 +3,7 @@ name: lexicon-warden
 description: Adjudicates a pre-computed lexicon evidence packet against the project glossary - confirms which new-term and forbidden-synonym candidates are genuine vocabulary drift. Reads only; receives its evidence inline and never crawls the repo. Flags only; never edits the glossary.
 tools: Read
 model: haiku
+effort: low
 disallowedTools: Agent
 ---
 

@@ -1,5 +1,41 @@
 # Changelog
 
+## [jackal-plan-and-execute] 4.0.0
+
+**BREAKING.** A `## Visual reference` block is now required on every phase file touching UI, and the implementor's visual gate fails closed without one. Phase files written against the previous schema are reported as planning defects. No grace period and no compatibility shim — deliberately.
+
+Motivation: a mockup was paraphrased into phase files instead of linked, and acceptance criteria certified *structure* rather than *appearance*. A phase file told the implementor to use `SectionHeader eyebrow=...` and its AC read "renders as a `Card` with a section eyebrow." The implementor complied exactly. Nine days later one commit touched 16 files across 3 tabs to undo it. The plan specified the wrong mode and the AC ratified it, so no amount of implementor diligence catches it. The enabling conditions were that `**Reference:**` was *optional* and the gate degraded silently ("still render and eyeball your own output") when no reference existed — every UI phase took that branch, so the gate had become self-assessment.
+
+**New:**
+- `scripts/check_phase_visual_reference.py` — deterministic, stdlib-only gate. Classifies each phase as UI or non-UI from its Files section, then requires a repo-relative, resolving `Artifact` and `Vocabulary`, `Concepts used` entries present in `VOCABULARY.md`'s concept table, and at least one `[visual]` AC. `--report` mode is an always-exit-0 worklist. 17 tests over throwaway fixtures, verified mutation-sensitive.
+- `design` skill emits `docs/design-plans/assets/<slug>/VOCABULARY.md` — token crosswalk, concept → canonical component + mode, required primitives, regions. A mockup-derived epic may not be decomposed into phase files until its concept table has exactly one canonical answer per concept.
+- `execute` gains a pre-dispatch check that **calls** the gate script, plus an epic-level cross-cut pass after the last UI phase of a multi-surface epic. Per-slice gates cannot see cross-slice divergence by construction.
+- `plugins/jackal-plan-and-execute/scripts/collision-scan.sh` — the branch-collision gate as one script, with `collision-gate.sh` as the resolver both plugins call.
+- `scripts/check-script-refs.py` — CI gate for dangling `plugins/*/scripts/*` paths, byte-identity of duplicated bootstraps, and the forbidden branch glob. `trace-deps.sh` traces agent/skill refs, not shell paths, so it could not catch these.
+- Shipped alongside, without a version bump of its own: `jackal-house-style`'s `programming-in-react` skill gains a "Visual and Accessibility Standards" section. It had zero visual content despite being the skill every React implementor reaches through `coding-effectively`; it now routes to `huron-branding`, `wcag-accessibility`, and the project vocabulary, making two mature but previously unreachable skills reachable at the moment they matter.
+
+**Changed:**
+- `planner` replaces the optional `**Reference:**` line with the required `## Visual reference` block, and the phase schema now tags every AC `[functional]` or `[visual]`.
+- `implementor` gate step 0 is hard BLOCKED on a missing block or unresolvable path; step 3 walks `Concepts used` and fails on wrong-mode-but-plausible (`eyebrow` where the vocabulary says `title`).
+- `reviewer` / `reviewer-deep`: a `[visual]` AC is not discharged by a passing test, a present testid, or the implementor's assertion that it looks right; a UI phase with no `[visual]` AC is a planning defect to report. Extends the existing **Important** rung rather than adding a severity.
+- `planner` (`high`), `implementor` and `reviewer` (`medium`), `reviewer-deep` (`ultracode`) now declare `effort:`. `check-frontmatter.py` requires `effort:` on any `model: opus` agent and restricts `ultracode` to Opus.
+
+**Fixed:**
+- The branch-collision gate was inert in 4 of 5 sites. `git branch --list 'feature/*' '*/[0-9]*-*'` matches no real branch name (`feat/`, `fix/`, `chore/` are the convention), so those gates returned empty, which reads as "no collisions" rather than "the gate did not run." All sites now call one script, which prints `GATE-EMPTY: 0 branches enumerated` when enumeration yields nothing.
+
+## [jackal-supervisor] 3.6.0
+
+**Changed:**
+- All three collision-gate call sites (`jackal-supervisor` agent, `jackal-design-plan`, `jackal-impl-plan`) now call the single-sourced `collision-scan.sh` instead of the dead `feature/*` glob. Ships a byte-identical `collision-gate.sh` resolver, because `CLAUDE_PLUGIN_ROOT` resolves to the *invoking* plugin's root — and is unset entirely in Bash-tool context — so it cannot reach a script living only in `jackal-plan-and-execute`. CI enforces the byte identity.
+- The Status Report's branch enumeration also drops the glob.
+- `jackal-impl-plan` runs the visual-reference gate on the written plan; a non-zero exit goes back to the planner rather than to an implementor.
+- `jackal-supervisor` declares `effort: high`.
+
+## [jackal-director] 1.5.1
+
+**Changed:**
+- `director` declares `effort: ultracode`; `contract-sentinel`, `lexicon-warden`, `delta-scribe`, and `registry-drift-checker` declare `effort: low`. The four adjudicators receive a bounded evidence packet from `conformance_prepass.py` and render a verdict — not reasoning-heavy work, and medium effort on it is waste.
+
 ## [jackal-plan-and-execute] 3.13.0
 
 Two small correctness fixes surfaced while investigating subagent loss.

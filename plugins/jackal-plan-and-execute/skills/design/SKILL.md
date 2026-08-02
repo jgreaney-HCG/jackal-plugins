@@ -224,7 +224,7 @@ end-of-epic.
 - Commit the PNGs to `docs/design-plans/assets/<slug>/` alongside the design doc, on the feature
   branch.
 - In the design doc's Implementation Phases, note which reference image belongs to which view phase
-  so the planner can wire a `**Reference:**` line into each FE phase file (see the `planner`
+  so the planner can wire a `## Visual reference` block into each FE phase file (see the `planner`
   agent's FE section).
 
 Also **name the canonical fixture/demo dataset** the views should render, and note in the design
@@ -236,6 +236,55 @@ step — do not fabricate a prototype to screenshot. If a prototype exists but n
 browser tools are available in this environment, note in the design doc that reference screenshots
 still need capturing (so a later pass or the implementor's own render covers it) rather than
 silently dropping the fidelity target.
+
+### 5b. Extract the Visual Vocabulary (mockup-derived FE work)
+
+A mockup is a prototype, not a design system. It typically carries terse aliases (`--car`,
+`--muted`, `--ash`) whose values match the app's tokens but whose names all differ, plus abbreviated
+class names (`.seclbl`, `.wfp-track`) with no counterpart in the app's component model. Every
+implementor then performs a silent, unverified translation. Nothing forces that translation to
+happen **once, centrally** — so it happens per slice, differently each time.
+
+When the design input is a mockup or reference artifact, emit a vocabulary extraction alongside the
+design plan at `docs/design-plans/assets/<slug>/VOCABULARY.md`:
+
+```markdown
+# Visual vocabulary — <slug>
+Extracted from: docs/design-plans/assets/<slug>/index.html   (repo-relative, committed)
+
+## Token crosswalk
+| Mockup alias | Value | Canonical app token |
+|---|---|---|
+| --car | #5d013a | --color-aubergine-700 |
+| --muted | #5c5652 | --color-muted |
+(every alias the mockup defines — an unmapped alias is a gap to resolve, not to guess)
+
+## Visual concepts → canonical component + mode
+| Concept | Mockup class | Canonical component | Mode/props | Applies to |
+|---|---|---|---|---|
+| In-tab section heading | .seclbl | SectionHeader | title | ALL tab bodies |
+| Rail label | (rail eyebrow) | SectionHeader | eyebrow | EngagementRail only |
+
+## Primitives that must exist before any slice starts
+- [ ] Card, SectionHeader, StatusPill, SegmentedControl
+- [ ] <any new primitive the mockup implies>
+
+## Regions (for per-phase reference cropping)
+| Region id | Mockup selector/area | Screenshot |
+|---|---|---|
+| roles-benchmark-band | #roles .wfp-track region | assets/<slug>/ref-roles-benchmark.png |
+```
+
+The concept table is the artifact whose absence lets a heading mode diverge across tabs. One row
+per concept, **exactly one canonical answer per row**, stated before any phase file is written.
+
+**The rule:** a mockup-derived epic **may not be decomposed into phase files until
+`VOCABULARY.md` exists and its concept table has one canonical answer per concept.** Cross-cutting
+decisions get settled once, or they get re-decided per slice — and a per-slice decision is invisible
+from inside that slice, so every per-slice gate passes while the epic drifts.
+
+`scripts/check_phase_visual_reference.py` enforces the downstream half of this mechanically: a phase
+file naming a concept absent from this table fails the gate.
 
 ### 6. Hand Off
 

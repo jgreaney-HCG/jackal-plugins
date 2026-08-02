@@ -87,7 +87,7 @@ should be a loud, explicit opt-out in `.jackal/harness-guidance.md`, not a defau
 - `issue_docs`: `docs/issue-docs`
 - `design_plans`: `docs/design-plans`
 - `impl_plans`: `docs/impl-plans`
-- `test_cmd`: `bash scripts/trace-deps.sh && python3 scripts/check-version-sync.py && python3 scripts/check-frontmatter.py && (cd plugins/ed3d-hook-security-hardening/hooks && python3 test-check-bash-secrets.py && python3 test-check-sensitive-file.py) && (cd plugins/jackal-hook-branch-guard/hooks && python3 test-check-branch-guard.py) && (cd plugins/jackal-hook-credential-preflight/hooks && python3 test-check-credential-preflight.py)` (mirrors `.github/workflows/ci.yml`; requires `pip install pyyaml` once locally)
+- `test_cmd`: `bash scripts/trace-deps.sh && python3 scripts/check-version-sync.py && python3 scripts/check-frontmatter.py && python3 scripts/check-script-refs.py && python3 scripts/test-check-phase-visual-reference.py && bash plugins/jackal-plan-and-execute/scripts/test-collision-scan.sh && (cd plugins/ed3d-hook-security-hardening/hooks && python3 test-check-bash-secrets.py && python3 test-check-sensitive-file.py) && (cd plugins/jackal-hook-branch-guard/hooks && python3 test-check-branch-guard.py) && (cd plugins/jackal-hook-credential-preflight/hooks && python3 test-check-credential-preflight.py)` (mirrors `.github/workflows/ci.yml`; requires `pip install pyyaml` once locally)
 - `git_remote`: `origin`
 - `push_cmd`: `git push`
 - `label_style`: `slash`
